@@ -250,10 +250,13 @@ def annotate_commits(cache, commits, pin, tip, refs, remotes):
     picked = cherry_picked_from(cache, f"{tip}..{pin}")
     carried = {}
     for ref in refs:
-        since = git("merge-base", ref, tip, cwd=cache).strip()
-        reachable = set(git("rev-list", f"{since}..{tip}", cwd=cache).split()) if since else set()
+        # A fork branch with unrelated history (our upstream-state) has no merge base.
+        since = git("merge-base", ref, tip, cwd=cache, check=False).strip()
+        if not since:
+            continue
+        reachable = set(git("rev-list", f"{since}..{tip}", cwd=cache).split())
         on_ref = {c["sha"] for c in commits if c["sha"] not in reachable}
-        on_ref |= matching(cache, remotes, ids, since, ref, files) if files and since else set()
+        on_ref |= matching(cache, remotes, ids, since, ref, files) if files else set()
         for c in commits:
             if c["sha"] in on_ref:
                 carried.setdefault(c["sha"], []).append(ref.split("/", 3)[3])
