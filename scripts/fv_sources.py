@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-BUILD = re.compile(r"/Build/O6/RELEASE_GCC5/AARCH64/(\S+?)/[^/\s]+/(?:OUTPUT|DEBUG)/([^/\s()]+)\.(?:lib|dll)\b")
+BUILD = re.compile(r"/Build/O6/RELEASE_GCC/AARCH64/(\S+?)/[^/\s]+/(?:OUTPUT|DEBUG)/([^/\s()]+)\.(?:lib|dll)\b")
 
 
 def fv_files(root):

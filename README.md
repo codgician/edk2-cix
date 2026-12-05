@@ -26,7 +26,7 @@ AArch64 Linux with Nix:
 ```sh
 git clone --recurse-submodules -b sky1 https://github.com/codgician/edk2-cix.git
 cd edk2-cix/src
-nix-shell ../shell.nix --run 'make DSC=edk2-platforms/Platform/Radxa/Orion/O6/O6.dsc Build/O6/RELEASE_GCC5/cix_flash_ota.bin Build/O6/RELEASE_GCC5/cix_flash_all.bin'
+nix-shell ../shell.nix --run 'make DSC=edk2-platforms/Platform/Radxa/Orion/O6/O6.dsc Build/O6/RELEASE_GCC/cix_flash_ota.bin Build/O6/RELEASE_GCC/cix_flash_all.bin'
 ```
 
 On NixOS, first point the tools in

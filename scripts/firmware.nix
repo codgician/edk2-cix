@@ -51,10 +51,10 @@ let
     // {
       postInstall = (old.postInstall or "") + ''
         mkdir -p $out/modules $out/maps $out/fv
-        cp Build/O6/RELEASE_GCC5/AARCH64/*.efi $out/modules/
-        find Build/O6/RELEASE_GCC5/AARCH64 -path '*/OUTPUT/*.map' -exec cp {} $out/maps/ \;
-        cp Build/O6/RELEASE_GCC5/FV/*.Fv.txt Build/O6/RELEASE_GCC5/FV/Guid.xref Build/O6/RELEASE_GCC5/FV/*.inf $out/fv/
-        (cd Build/O6/RELEASE_GCC5/AARCH64 && find . -type d -name OUTPUT | sed 's|^\./||; s|/OUTPUT$||' | LC_ALL=C sort) \
+        cp Build/O6/RELEASE_GCC/AARCH64/*.efi $out/modules/
+        find Build/O6/RELEASE_GCC/AARCH64 -path '*/OUTPUT/*.map' -exec cp {} $out/maps/ \;
+        cp Build/O6/RELEASE_GCC/FV/*.Fv.txt Build/O6/RELEASE_GCC/FV/Guid.xref Build/O6/RELEASE_GCC/FV/*.inf $out/fv/
+        (cd Build/O6/RELEASE_GCC/AARCH64 && find . -type d -name OUTPUT | sed 's|^\./||; s|/OUTPUT$||' | LC_ALL=C sort) \
           > $out/fv/build-dirs.txt
       '';
     }

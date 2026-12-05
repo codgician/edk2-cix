@@ -34,7 +34,7 @@ jobs:
     - name: "Build"
       working-directory: "src"
       run: |
-        nix-shell ../shell.nix --run 'make DSC=edk2-platforms/Platform/Radxa/Orion/O6/O6.dsc Build/O6/RELEASE_GCC5/cix_flash_ota.bin Build/O6/RELEASE_GCC5/cix_flash_all.bin'
+        nix-shell ../shell.nix --run 'make DSC=edk2-platforms/Platform/Radxa/Orion/O6/O6.dsc Build/O6/RELEASE_GCC/cix_flash_ota.bin Build/O6/RELEASE_GCC/cix_flash_all.bin'
     - name: "Run host tests"
       working-directory: "src"
       run: |
@@ -46,7 +46,7 @@ jobs:
           ctest --test-dir Build/HostTest --output-on-failure -j "$(nproc)"'
     - name: "Collect firmware"
       run: |
-        out=src/Build/O6/RELEASE_GCC5
+        out=src/Build/O6/RELEASE_GCC
         mkdir -p firmware
         cp "$out"/cix_flash_ota.bin "$out"/cix_flash_all.bin "$out"/BuildOptions "$out"/FV/FVMAIN.Fv firmware/
         cp "$out"/FV/FVMAIN_COMPACT.Fv firmware/SKY1_BL33_UEFI.fd
