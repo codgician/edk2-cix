@@ -2,7 +2,7 @@
 
 [![Build Orion O6 firmware](https://github.com/codgician/edk2-cix/actions/workflows/orion-o6.yaml/badge.svg?branch=sky1)](https://github.com/codgician/edk2-cix/actions/workflows/orion-o6.yaml)
 
-This fork builds UEFI firmware for the Radxa Orion O6 from Radxa's 1.3.1
+This fork builds UEFI firmware for the Radxa Orion O6 from Radxa's 1.3.3
 release with a firmware TPM, measured boot (including a PCR0 measurement of the
 firmware volume) and the related hardening. Only the Orion O6 is built and
 tested.
@@ -13,7 +13,7 @@ The `sky1` branch is the default. Its submodules are:
 | --- | --- |
 | `src/edk2` | `sky1` of [codgician/edk2](https://github.com/codgician/edk2): edk2-stable202502 with CryptoPkg from edk2-stable202608 and CIX's changes |
 | `src/edk2-platforms` | `sky1` of [codgician/edk2-platforms](https://github.com/codgician/edk2-platforms) |
-| `src/edk2-non-osi` | Radxa's [edk2-non-osi](https://github.com/radxa/edk2-non-osi), unchanged |
+| `src/edk2-non-osi` | Radxa's [edk2-non-osi](https://github.com/radxa/edk2-non-osi), unchanged, without the larger bootloader3 partition: from 0x406000 it would reach the OP-TEE secure storage at 0x600000 |
 
 New Radxa releases are merged into `sky1` from `main` of
 [radxa-pkg/edk2-cix](https://github.com/radxa-pkg/edk2-cix).
