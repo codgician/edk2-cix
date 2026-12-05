@@ -51,6 +51,7 @@ Build/%/$(UEFI_TARGET)_GCC5/cix_flash_ota.bin: Build/%/$(UEFI_TARGET)_GCC5/Firmw
 	pushd "Build/$*/$(UEFI_TARGET)_GCC5/" && \
 	"$$PATH_PACKAGE_TOOL/$(PACKAGE_TOOL_ARCH)/cix_package_tool" -c "./spi_flash_config_ota.json" -O "./cix_flash_ota.bin" && \
 	popd
+	scripts/check-flash-layout.sh "$@" 0 "Build/$*/$(UEFI_TARGET)_GCC5/Firmwares/trustzone_config.bin" 0
 
 # MEM_CFG_MEMFREQ ?= 2750
 MEM_CFG_MEMFREQ ?= 3000
@@ -88,6 +89,7 @@ Build/%/$(UEFI_TARGET)_GCC5/cix_flash_all.bin: Build/%/$(UEFI_TARGET)_GCC5/Firmw
 	# \377 = 0xFF
 	head -c 8M < /dev/zero | tr '\000' '\377' > "Build/$*/$(UEFI_TARGET)_GCC5/cix_flash_all.bin"
 	dd if="Build/$*/$(UEFI_TARGET)_GCC5/cix_flash_all.raw" of="Build/$*/$(UEFI_TARGET)_GCC5/cix_flash_all.bin" conv=notrunc
+	scripts/check-flash-layout.sh "$@" 0x100000 "$@" 0xf0000
 
 Build/%/$(UEFI_TARGET)_GCC5/Firmwares/bootloader3.img: \
 	Build/%/$(UEFI_TARGET)_GCC5/FV/SKY1_BL33_UEFI.fd \

@@ -35,10 +35,17 @@ decision by the owner.
 
 7. **SMMU selection.** Keep the vendor SMMU/no-SMMU IORT selection
    (`ConfigureIortForSmmu`) and ACPI boot as the default boot description.
-8. **FV capacity.** FVMAIN_COMPACT is fixed at `0x1f0000` with about 41 KiB
-   free. The FD must not grow; vendor changes that enlarge the image (for
-   example "increase FvMain size" or "increase bootloader3 size") are a
-   conflict to resolve, not a change to take as is.
+8. **Flash layout and FV capacity.** Follow upstream's SPI flash layout
+   (`spi_flash_config_{all,ota}.json`, trustzone_config) so that upstream
+   firmware and ours stay interchangeable on the board; adjust our side,
+   with a migration plan, when upstream changes it. Bootloader3 must never
+   overlap the OP-TEE secure storage: the shipped OP-TEE NOR file system
+   owns a fixed 2 MiB from `secure_storage_addr` (0x600000), and
+   `src/scripts/check-flash-layout.sh` fails the build otherwise. Hence
+   FVMAIN_COMPACT stays at `0x1f0000` while secure storage sits at
+   0x600000; a vendor change that enlarges the FD (for example "increase
+   FvMain size") is only taken together with a secure-storage layout that
+   leaves room for it.
 
 ## Provenance
 
