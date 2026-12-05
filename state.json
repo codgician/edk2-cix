@@ -1,7 +1,7 @@
 {
  "sources": {
   "neol00-edk2-cix-unlocked": {
-   "last_checked": "2026-11-04T18:08:58+00:00",
+   "last_checked": "2026-12-05T12:12:09+00:00",
    "refs": {
     "main": "28cb8dd471385e4cebe3da1d2aa9fae0b22dd367"
    }
@@ -19,7 +19,7 @@
   "radxa-edk2-platforms": {
    "refs": {
     "cix_p1_dev_2025q4": "cfa81cfc0fbdb72302e0e436fb42f6a01e84b9c1",
-    "cix_p1_dev_2026q2": "86821803b0730860b5e4f32b112f46bc259fd602"
+    "cix_p1_dev_2026q2": "ace7199b5055826d618e228f35312f569342fdd7"
    }
   },
   "radxa-pkg-edk2-cix": {
