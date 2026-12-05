@@ -4,8 +4,8 @@
 	branch = sky1
 [submodule "src/edk2-non-osi"]
 	path = src/edk2-non-osi
-	url = https://github.com/radxa/edk2-non-osi.git
-	branch = cix_p1_dev_2026q2
+	url = https://github.com/codgician/edk2-non-osi.git
+	branch = sync/radxa-layout
 [submodule "src/edk2-platforms"]
 	path = src/edk2-platforms
 	url = https://github.com/codgician/edk2-platforms.git

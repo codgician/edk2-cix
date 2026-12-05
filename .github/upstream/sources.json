@@ -20,7 +20,7 @@
       "branches": "cix_p1_dev_*",
       "cache": "edk2-non-osi",
       "submodule": "src/edk2-non-osi",
-      "fork_url": "https://github.com/radxa/edk2-non-osi.git",
+      "fork_url": "https://github.com/codgician/edk2-non-osi.git",
       "triage": true
     },
     {

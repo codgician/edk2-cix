@@ -13,7 +13,7 @@ The `sky1` branch is the default. Its submodules are:
 | --- | --- |
 | `src/edk2` | `sky1` of [codgician/edk2](https://github.com/codgician/edk2): edk2-stable202502 with CryptoPkg from edk2-stable202608 and CIX's changes |
 | `src/edk2-platforms` | `sky1` of [codgician/edk2-platforms](https://github.com/codgician/edk2-platforms) |
-| `src/edk2-non-osi` | Radxa's [edk2-non-osi](https://github.com/radxa/edk2-non-osi), unchanged, without the larger bootloader3 partition: from 0x406000 it would reach the OP-TEE secure storage at 0x600000 |
+| `src/edk2-non-osi` | [codgician/edk2-non-osi](https://github.com/codgician/edk2-non-osi), Radxa's edk2-non-osi, unchanged. Our UEFI image stays at Radxa's 1.3.1 size so that bootloader3 ends below the OP-TEE secure storage at 0x600000; the build checks this |
 
 New Radxa releases are merged into `sky1` from `main` of
 [radxa-pkg/edk2-cix](https://github.com/radxa-pkg/edk2-cix).
