@@ -24,6 +24,18 @@
       "triage": true
     },
     {
+      "id": "cixtech-edk2-non-osi",
+      "kind": "idea-branch",
+      "repo": "cixtech/cix_opensource__release__edk2-non-osi",
+      "url": "https://github.com/cixtech/cix_opensource__release__edk2-non-osi.git",
+      "branches": "cix_p1_dev*",
+      "cache": "cixtech-edk2-non-osi",
+      "interval_days": 7,
+      "seed_tip": "e725a1d3fe",
+      "note": "CIX secure-firmware releases (bootloader1/2: BL31, OP-TEE, StMM, trustzone_config). Radxa ships them later or not at all; 2026Q3 RC2.3 removed NOR secure storage. Check the OP-TEE secure-storage location against invariant 8 and the flash-layout guard before taking a release.",
+      "triage": false
+    },
+    {
       "id": "radxa-edk2",
       "kind": "vendor-branches",
       "repo": "radxa/edk2",
@@ -54,7 +66,7 @@
       "cache": "edk2",
       "submodule": "src/edk2",
       "fork_url": "https://github.com/codgician/edk2.git",
-      "base_tag": "edk2-stable202502",
+      "base_tag": "edk2-stable202611",
       "seed_seen_through": "edk2-stable202511",
       "advisories": "tianocore/edk2",
       "triage": true
