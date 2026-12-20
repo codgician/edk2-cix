@@ -39,12 +39,12 @@
     {
       "id": "measured-boot",
       "match": ["Tcg2Dxe", "Tcg2ConfigDxe", "FTPMDxe", "FirmwareMeasureDxe", "TPMVariableDxe", "DxeCore", "BdsDxe", "SecurityStubDxe", "HashLib*", "Tpm2*"],
-      "title": "Measured boot, TPM gate and physical presence",
+      "title": "Measured boot, TPM revocation and physical presence",
       "checks": [
         "`cat /sys/class/tpm/tpm0/pcr-sha256/0` equals the predicted PCR0 of the head build.",
         "Event log replays: `nix shell nixpkgs#tpm2-tools -c sudo tpm2_eventlog /sys/kernel/security/tpm0/binary_bios_measurements | tail -n 30` lists PCR0 with the FVMAIN measurement before the separator, and its computed PCR0 matches the value above.",
         "`dmesg | grep -i tpm` shows the firmware TPM probed without errors and `ls /dev/tpm0 /dev/tpmrm0` exist.",
-        "TPM boot gate: the board still refuses to boot to the OS when the TPM is unavailable (if you can provoke it safely), and boots normally otherwise.",
+        "TPM revocation: only a healthy boot has the predicted PCR0 and a replayable event log (checks above). If you can provoke an fTPM fault safely, the board still boots to the OS, every local console shows the red TPM warning with a \"revoked for this boot\" reason, and the OS has no TPM (`ls /dev/tpm0` fails, nothing sealed unseals).",
         "Physical presence: in firmware setup, TCG2 configuration, request a TPM clear, reboot; the prompt appears and only F12 confirms. Press Esc to reject and check the TPM was not cleared (`cat /sys/class/tpm/tpm0/pcr-sha256/7` unchanged, sealed secrets still unseal)."
       ]
     },
