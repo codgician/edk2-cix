@@ -5,7 +5,7 @@
                            [--repo SUBMODULE=PATH ...]
                            [--offline --official wrapper=SHA [--official SUBMODULE=SHA ...]]
                            [--image cix_flash_all.bin (--official-deb DEB|release | --official-image BIN)]
-                           [--only-image]
+                           [--image-only]
 
 The official release is the latest published, non-prerelease release of
 radxa-pkg/edk2-cix (GitHub releases API; `git ls-remote --tags` as fallback).
@@ -25,8 +25,11 @@ checked out under the wrapper. The check then requires of REV (default HEAD):
 With --image, every flash-header entry of our cix_flash_all.bin except
 bootloader3 (type 7) must match the official release's image byte for byte.
 Build stamps (timestamp and checksum of TZCF/PMCF config blocks) are ignored;
-FIP payloads that differ only in X.509 certificates are reported as `cert`
-lines without failing.
+FIP payloads that differ only in X.509 certificates fail with their own
+message naming the certificates. Our bootloader3 must not overlap the OP-TEE secure
+storage configured by the image's own trustzone_config (the rule of
+src/scripts/check-flash-layout.sh). --image-only runs only this comparison,
+without git, so it can gate flashing on the board.
 
 --offline uses no network: the official wrapper commit (and optionally the
 submodule pins, which default to the gitlinks of that commit) come from
@@ -61,6 +64,7 @@ DEB_IMAGE = "usr/share/edk2/radxa/orion-o6/cix_flash_all.bin"
 HEADER = 0x100000
 HEADER_MAGIC = 0x55AA55AA
 BOOTLOADER3 = 7
+TRUSTZONE_CONFIG = 9
 IMAGE_NAMES = {
     1: "bootloader1",
     2: "bootloader2",
@@ -75,6 +79,8 @@ IMAGE_NAMES = {
 # Config blocks generated at build time: version, timestamp, length,
 # signature, two checksum words, then the data.
 STAMPED = (b"TZCF", b"PMCF")
+# The shipped OP-TEE NOR file system owns at least 2 MiB from secure_storage_addr.
+SECURE_STORAGE_MIN = 0x200000
 FIP_MAGIC = 0xAA640001
 
 
@@ -95,9 +101,6 @@ class Report:
     def fail(self, scope, message):
         self.failed = True
         self.line("FAIL", scope, message)
-
-    def cert(self, scope, message):
-        self.line("cert", scope, message)
 
     def note(self, scope, message):
         self.line("note", scope, message)
@@ -158,12 +161,14 @@ def version_key(name):
     return tuple(int(part) for part in re.findall(r"\d+", name))
 
 
-def latest_release(report):
+def latest_release(report, use_git=True):
     try:
         release = api("/releases/latest")
         if not release["draft"] and not release["prerelease"]:
             return release["tag_name"]
     except (urllib.error.URLError, OSError, ValueError, KeyError) as error:
+        if not use_git:
+            raise CheckError(f"GitHub releases API unavailable ({error}); pass --release TAG") from None
         report.note("release", f"GitHub releases API unavailable ({error}); using the highest version tag")
     tags = []
     for line in git(".", "ls-remote", "--tags", "--refs", OFFICIAL_URL).splitlines():
@@ -367,15 +372,43 @@ def is_certificate(blob):
     return len(blob) >= 4 and blob[:2] == b"\x30\x82" and 4 + int.from_bytes(blob[2:4], "big") <= len(blob)
 
 
+def check_secure_storage(data, entries, report):
+    scope = "image"
+    if TRUSTZONE_CONFIG not in entries or BOOTLOADER3 not in entries:
+        report.fail(scope, "image has no trustzone_config (type 9) or bootloader3 (type 7) entry")
+        return
+    tz = entries[TRUSTZONE_CONFIG][0]
+    if data[tz + 12:tz + 16] != b"TZCF":
+        report.fail(scope, f"type 9 (trustzone_config) at {tz:#x} has no TZCF table")
+        return
+    if data[tz + 27] != 1:
+        report.note(scope, "secure NOR storage disabled in trustzone_config; no layout constraint")
+        return
+    secure_base, secure_size = struct.unpack_from("<II", data, tz + 28)
+    secure_end = secure_base + max(secure_size, SECURE_STORAGE_MIN)
+    base, length, _ = entries[BOOTLOADER3]
+    # Flash writes erase whole 4 KiB sectors.
+    end = (base + length + 0xFFF) & ~0xFFF
+    if base < secure_end and end > secure_base:
+        report.fail(scope, f"type 7 (bootloader3) at {base:#x}..{end:#x} overlaps secure storage "
+                    f"{secure_base:#x}..{secure_end:#x}")
+    else:
+        report.ok(scope, f"type 7 (bootloader3) at {base:#x}..{end:#x} is clear of secure storage "
+                  f"{secure_base:#x}..{secure_end:#x}")
+
+
 def compare_images(ours, theirs, label, report):
     scope = "image"
     mine, official = flash_entries(ours, "image"), flash_entries(theirs, f"official {label} image")
+    check_secure_storage(ours, mine, report)
     if ours[HEADER:HEADER + 16] != theirs[HEADER:HEADER + 16]:
         report.fail(scope, f"firmware header fields differ from official {label}")
     for kind in sorted(mine.keys() | official.keys()):
         name = f"type {kind} ({IMAGE_NAMES.get(kind, 'unknown')})"
         if kind == BOOTLOADER3:
-            report.note(scope, f"{name} is ours; not compared")
+            placement = [f"{side} at {entries[kind][0]:#x}+{entries[kind][1]:#x}"
+                         for side, entries in (("ours", mine), (f"official {label}", official)) if kind in entries]
+            report.note(scope, f"{name} is ours; not compared ({', '.join(placement)})")
             continue
         if kind not in mine or kind not in official:
             report.fail(scope, f"{name} is only in {'ours' if kind in mine else f'official {label}'}")
@@ -399,7 +432,7 @@ def compare_images(ours, theirs, label, report):
         if fa is not None and fb is not None and fa.keys() == fb.keys():
             changed = sorted(key for key in fa if fa[key] != fb[key])
             if changed and all(is_certificate(fa[key]) and is_certificate(fb[key]) for key in changed):
-                report.cert(scope, f"{name} at {base:#x}+{length:#x} differs from official {label} "
+                report.fail(scope, f"{name} at {base:#x}+{length:#x} differs from official {label} "
                             f"only in certificates {', '.join(changed)}")
                 continue
         diff = [offset for offset in range(length) if a[offset] != b[offset]]
@@ -444,7 +477,8 @@ def main():
     group.add_argument("--official-deb", metavar="DEB|release",
                        help="official edk2-cix .deb, or 'release' to download the official release's")
     group.add_argument("--official-image", metavar="BIN", help="official cix_flash_all.bin")
-    parser.add_argument("--only-image", action="store_true", help="skip the history checks")
+    parser.add_argument("--image-only", action="store_true",
+                        help="run only the image comparison, without git (gates flashing)")
     args = parser.parse_args()
 
     names = {"wrapper", *SUBMODULES}
@@ -453,25 +487,24 @@ def main():
             parser.error(f"unknown name {name!r}; expected one of {', '.join(sorted(names))}")
     if args.image and not (args.official_deb or args.official_image):
         parser.error("--image needs --official-deb or --official-image")
-    if args.only_image and not args.image:
-        parser.error("--only-image needs --image")
+    if args.image_only and not args.image:
+        parser.error("--image-only needs --image")
     if args.offline and args.official_deb == "release":
         parser.error("--official-deb release needs the network")
 
     report = Report()
     tag = args.release
     try:
-        root = git(".", "rev-parse", "--show-toplevel")
-        needs_tag = not args.only_image and not args.offline or args.official_deb == "release"
+        needs_tag = not args.image_only and not args.offline or args.official_deb == "release"
         if needs_tag and not tag:
-            tag = latest_release(report)
+            tag = latest_release(report, use_git=not args.image_only)
             report.note("release", f"latest official release is {tag}")
     except CheckError as error:
         report.fail("release", str(error))
         return 1
-    if not args.only_image:
+    if not args.image_only:
         try:
-            check_history(args, root, tag, report)
+            check_history(args, git(".", "rev-parse", "--show-toplevel"), tag, report)
         except CheckError as error:
             report.fail("wrapper", str(error))
     if args.image:
