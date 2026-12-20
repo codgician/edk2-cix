@@ -2,7 +2,7 @@
 """Write the pull-request gate report from two builds.
 
     pr_gate.py --fvdiff fvdiff.json --fvdiff-text fvdiff.txt --pins pins.json
-               [--fv-sources-head FILE] [--checklist FILE] > report.md
+               [--fv-manifest-head FILE] [--checklist FILE] > report.md
 
 The hardware checklist comes from .github/pr-gate/checklist.json: rules whose
 `match` globs name a module or FFS file that changed beyond the stack cookie,
@@ -33,7 +33,7 @@ def main():
     parser.add_argument("--fvdiff", required=True)
     parser.add_argument("--fvdiff-text", required=True)
     parser.add_argument("--pins", required=True)
-    parser.add_argument("--fv-sources-head")
+    parser.add_argument("--fv-manifest-head", help="module graph manifest of the head build (fv_sources.py)")
     parser.add_argument("--checklist", default=CHECKLIST)
     args = parser.parse_args()
     diff = json.load(open(args.fvdiff))
@@ -69,13 +69,18 @@ def main():
         verdict.append(f"FVMAIN_COMPACT free space {free(base_compact)} -> {free(head_compact)} bytes "
                        f"({free(head_compact) - free(base_compact):+d})")
     out += ["**Notes:** " + "; ".join(verdict) + ".", ""] if verdict else []
-    if args.fv_sources_head:
+    if args.fv_manifest_head:
         committed = json.load(open(FV_SOURCES))
-        head = json.load(open(args.fv_sources_head))
-        if committed != head:
-            out += ["`.github/upstream/fv-sources.json` no longer matches the head build; regenerate it with "
-                    "`scripts/fv_sources.py <head-build> > .github/upstream/fv-sources.json` so upstream-watch "
-                    "matches tianocore changes against the current FV.", ""]
+        head = json.load(open(args.fv_manifest_head))
+        if committed["graph_sha256"] != head["graph_sha256"]:
+            delta = []
+            for key in ("modules", "dirs"):
+                delta += [f"+`{x}`" for x in sorted(set(head[key]) - set(committed[key]))]
+                delta += [f"-`{x}`" for x in sorted(set(committed[key]) - set(head[key]))]
+            out += [("**`.github/upstream/fv-sources.json` is stale**: the head build's module graph has a different "
+                     f"digest ({', '.join(delta) or 'only FV placement or module-library edges changed'}). Refresh "
+                     "it with `scripts/fv_sources.py graph <head-build> --manifest .github/upstream/fv-sources.json` "
+                     "(the `fv-graph` artifact holds the full graph); the module graph check fails until then."), ""]
 
     out += ["## Hardware checklist after flashing the head build", ""]
     sections = [checklist["always"]]

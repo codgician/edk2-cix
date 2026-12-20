@@ -13,8 +13,9 @@ collide with our hardening. You only read and classify; you change nothing.
   revisions). Only the Radxa Orion O6 (`Platform/Radxa/Orion/O6`, CIX Sky1
   silicon under `Platform/CIX/Sky1` and `Silicon/CIX`) is built.
 - `.github/upstream/policy.md`: the hardening invariants, numbered 1–11.
-- `.github/upstream/fv-sources.json`: every module in our firmware volumes and
-  the source directories (module and linked libraries) compiled into it.
+- `.github/upstream/fv-sources.json`: the names of the modules in our firmware
+  volumes and every source directory (modules and linked libraries) compiled
+  into them.
 - Per range, a directory under `.ai-state/triage/`:
   - `range.json`: the deterministic analysis. `commits[].in_tree` is set when
     the commit is already in our tree by patch-id, `cherry picked from` trailer

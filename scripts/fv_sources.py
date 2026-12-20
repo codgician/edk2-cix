@@ -1,21 +1,37 @@
 #!/usr/bin/env python3
-"""List the source directories that end up in the firmware volumes.
+"""Map the firmware volumes to the source directories compiled into them.
 
-    fv_sources.py <firmware-store-path> > .github/upstream/fv-sources.json
+    fv_sources.py graph <firmware-store-path> [--graph FILE] [--manifest FILE]
+    fv_sources.py check <graph> [--manifest FILE]
 
-Reads a build from scripts/firmware.nix: the FFS files named in fv/FVMAIN.inf
-and fv/FVMAIN_COMPACT.inf, the link map of every module (which names the
-libraries linked into it) and fv/build-dirs.txt (the build directory of every
-module, which locates FFS files without a map such as ACPI tables). Paths are
-relative to the package roots (edk2, edk2-platforms, edk2-non-osi), the form
-upstream changes use. Prebuilt binaries have no source directory.
+`graph` reads a build from scripts/firmware.nix: the FFS files named in
+fv/FVMAIN.inf and fv/FVMAIN_COMPACT.inf, the link map of every module (which
+names the libraries linked into it) and fv/build-dirs.txt (the build directory
+of every module, which locates FFS files without a map such as ACPI tables).
+Paths are relative to the package roots (edk2, edk2-platforms, edk2-non-osi),
+the form upstream changes use. Prebuilt binaries have no source directory.
+
+The full graph (per module: FV, own and library source directories) is a build
+artifact. The committed manifest, .github/upstream/fv-sources.json, keeps only
+the sorted directories and module names that upstream-watch matches against,
+plus the sha256 of the canonical graph. Refresh it after a change to the FV
+contents or the linked libraries:
+
+    fv_sources.py graph <head-build> --manifest .github/upstream/fv-sources.json
+
+`check` exits 1 when a graph no longer matches the manifest's digest.
 """
+import argparse
+import hashlib
 import json
 import os
 import re
 import sys
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MANIFEST = os.path.join(ROOT, ".github", "upstream", "fv-sources.json")
 BUILD = re.compile(r"/Build/O6/RELEASE_GCC5/AARCH64/(\S+?)/[^/\s]+/(?:OUTPUT|DEBUG)/([^/\s()]+)\.(?:lib|dll)\b")
+REFRESH = "scripts/fv_sources.py graph <head-build> --manifest .github/upstream/fv-sources.json"
 
 
 def fv_files(root):
@@ -40,10 +56,7 @@ def build_dirs(root):
     return dirs
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    root = sys.argv[1]
+def graph(root):
     dirs = build_dirs(root)
     modules = {}
     for name, fv in sorted(fv_files(root).items()):
@@ -60,8 +73,55 @@ def main():
             "libraries": sorted(libraries - own),
         }
     union = sorted({d for m in modules.values() for d in m["module"] + m["libraries"]})
-    json.dump({"modules": modules, "dirs": union}, sys.stdout, indent=1, sort_keys=True)
-    sys.stdout.write("\n")
+    return {"modules": modules, "dirs": union}
+
+
+def digest(full):
+    canonical = json.dumps(full, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def manifest(full):
+    return {"dirs": full["dirs"], "modules": sorted(full["modules"]), "graph_sha256": digest(full)}
+
+
+def load(path):
+    with open(path) as data:
+        return json.load(data)
+
+
+def write(path, data):
+    with open(path, "w") as out:
+        json.dump(data, out, indent=1, sort_keys=True)
+        out.write("\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    build = sub.add_parser("graph")
+    build.add_argument("build", help="firmware store path from scripts/firmware.nix")
+    build.add_argument("--graph", help="write the full graph here")
+    build.add_argument("--manifest", help="write the manifest here")
+    check = sub.add_parser("check")
+    check.add_argument("graph", help="full graph written by `graph --graph`")
+    check.add_argument("--manifest", default=MANIFEST)
+    args = parser.parse_args()
+    if args.command == "graph":
+        if not args.graph and not args.manifest:
+            parser.error("graph: give --graph, --manifest or both")
+        full = graph(args.build)
+        if args.graph:
+            write(args.graph, full)
+        if args.manifest:
+            write(args.manifest, manifest(full))
+        return
+    expected = load(args.manifest)["graph_sha256"]
+    actual = digest(load(args.graph))
+    if actual != expected:
+        sys.exit(f"{args.manifest} is stale: the module graph's sha256 is {actual}, the manifest records "
+                 f"{expected}. Refresh it from the same build and commit the result:\n    {REFRESH}")
+    print(f"{args.manifest} matches the module graph ({actual})")
 
 
 if __name__ == "__main__":
