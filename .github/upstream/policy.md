@@ -21,24 +21,28 @@ decision by the owner.
    - A configured fTPM that fails to start (OP-TEE client or session open)
      is not used; the boot manager warns on every local console and the
      boot continues unmeasured.
-   - Where PCR protection cannot be proven, the TPM is revoked for the rest
-     of the boot (`Tpm2RevokeLib`, `FTPM_INIT_PROTOCOL.Revoke`): the
-     start-up self-test probe fails, or a PCR cap after a failed measurement
-     or setup step is unproven in Tcg2Dxe, image measurement
-     (DxeTpm2MeasureBootLib), FTPMDxe or the boot manager. Revocation makes
-     the TA refuse every later command and session (`TA_FTPM_REVOKE`), makes
-     the firmware transport refuse every later command, and holds the
-     session through ExitBootServices so the OS cannot open the TA. Tcg2Dxe
-     reports PCRs as capped only when the cap was proven, and after its own
-     revocation keeps the TPM present but submits nothing more; the boot
-     manager warns on every local console and the boot continues.
-   - A halt remains only where `Tpm2RevokeForBoot` itself is refused. That
-     keeps the upstream fail-closed stop for builds bound to the NULL
-     instance (Sky1 builds without the fTPM). On Sky1 fTPM builds it cannot
-     be refused: FTPMDxe revokes internally, the other callers run only
-     while the fTPM protocol is installed (Tcg2Dxe depends on it, image
-     measurement needs Tcg2Dxe, the boot manager needs Tcg2 or a live
-     transport), and `Revoke` always succeeds.
+   - Any fTPM or measurement fault follows one path: fault → revoke → TPM
+     reported absent → warning on every local console → boot continues.
+     Faults are a failed start-up self-test probe; a failed measurement or
+     setup step in Tcg2Dxe; a failed image measurement
+     (DxeTpm2MeasureBootLib); a protocol installation failure in FTPMDxe;
+     and, in the boot manager, a live transport without Tcg2, an unusable
+     Tcg2 or failed hierarchy protection.
+   - Revocation (`EDKII_TPM2_REVOKE_PROTOCOL`, produced by FTPMDxe) makes the
+     TA refuse every later command and session (`TA_FTPM_REVOKE`), makes the
+     firmware transport refuse every later command, and holds the session
+     through ExitBootServices so the OS cannot open the TA. Tcg2Dxe then
+     reports the TPM absent, as upstream does after a device error, and
+     submits nothing more: later images load unmeasured (signature
+     verification still applies), and the OS sees no TPM. No secret sealed
+     to any PCR can be released in that boot.
+   - Only a refused revocation stops the boot. That keeps the upstream
+     fail-closed stop for builds without the revoke protocol (Sky1 builds
+     without the fTPM). On Sky1 fTPM builds it cannot be refused: FTPMDxe
+     revokes internally, the other callers run only while its protocols are
+     installed (Tcg2Dxe depends on them, image measurement needs Tcg2Dxe,
+     the boot manager needs Tcg2 or a live transport), and revocation always
+     succeeds.
    - Known gap: a TA instance that already died cannot be told to refuse;
      an OS running tee-supplicant with the TA binary could load a fresh one
      with reset PCRs. FtpmStatus and OEMF record it as `ta=dead`.
