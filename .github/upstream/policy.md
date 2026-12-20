@@ -19,16 +19,19 @@ decision by the owner.
 3. **TPM boot gate.** `PlatformBootManagerLib` checks the TPM before any boot
    option runs, and an fTPM or measurement fault does not stop the boot.
    - Faults are: a failed start or probe of the fTPM; a fatal transport
-     failure, i.e. any exchange that leaves the fTPM session unusable; a
-     failed measurement or setup step in Tcg2Dxe; a failed firmware-volume
-     measurement in FirmwareMeasureDxe; a failed image measurement in
-     DxeTpm2MeasureBootLib caused by the TPM, the hash engine or resources;
-     FTPMDxe failing to publish its protocols; and, in the boot manager, a
-     live transport while Tcg2 is missing or reports the TPM absent, an
-     unusable Tcg2, or failed hierarchy protection.
-   - Every fault revokes the TPM for the boot, once; the first reason is
-     kept. Tcg2 then reports the TPM absent (`TPMPresentFlag = FALSE`,
-     `ActivePcrBanks = 0`), no TPM I/O follows, and the boot continues.
+     failure, i.e. any exchange that leaves the fTPM session or the OP-TEE
+     client unusable; a failed measurement or setup step in Tcg2Dxe; a
+     failed firmware-volume measurement in FirmwareMeasureDxe; a failed
+     image measurement in DxeTpm2MeasureBootLib caused by the TPM, the hash
+     engine or resources; FTPMDxe failing to publish its protocols; and, in
+     the boot manager, a live transport while Tcg2 is missing or reports
+     the TPM absent, an unusable Tcg2, or failed hierarchy protection.
+   - A fault after the fTPM session opened revokes the TPM for the boot,
+     once; the first reason is kept. Tcg2 then reports the TPM absent
+     (`TPMPresentFlag = FALSE`, `ActivePcrBanks = 0`), no TPM I/O follows,
+     and the boot continues. A start that never opened a session has
+     nothing to revoke: Tcg2 does not start, and the gate warns and
+     continues.
    - Revocation (`EDKII_TPM2_REVOKE_PROTOCOL`, produced by FTPMDxe) makes the
      TA refuse every later command and session (`TA_FTPM_REVOKE`), makes the
      firmware transport refuse every later command, and holds the session
@@ -36,16 +39,19 @@ decision by the owner.
      load unmeasured (signature verification still applies), and the OS
      sees no TPM. No secret sealed to any PCR can be released in that boot.
    - A PE image that is malformed for measurement is not a TPM fault. If
-     its measurement fails PE-format validation before any hash or TPM
-     operation, the image is denied, as upstream does: it is not loaded and
-     the TPM is not revoked.
+     its measurement fails PE-format validation before the PCR extend, the
+     image is denied, as upstream does: it is not loaded and the TPM is not
+     revoked. That rejection is `EFI_UNSUPPORTED`, which the hash router
+     also returns when no hash instance is linked, so every fTPM build must
+     link them.
    - Warnings depend on the phase. A fault before the boot manager's gate
      gets the red warning on every local console, with the reason when one
      is available. A fault after the gate (image measurement) gets no red
-     warning: FTPMDxe prints one plain line to the console and records it
-     on serial, in FtpmStatus and in OEMF. Once ExitBootServices has
-     started, faults are reported on serial and in OEMF only; the firmware
-     writes neither the console nor FtpmStatus.
+     warning, only plain status lines (FTPMDxe's decision, and Tcg2Dxe's
+     or the image measurement's where they report one); FTPMDxe records it
+     on serial, in FtpmStatus and, once installed, in OEMF. Once
+     ExitBootServices has started, faults are reported on serial and in
+     OEMF only; the firmware writes neither the console nor FtpmStatus.
    - Only a missing or refused revocation stops the boot. That keeps the
      upstream fail-closed stop for builds without the revoke protocol (Sky1
      builds without the fTPM). On Sky1 fTPM builds it is neither missing nor
@@ -53,9 +59,12 @@ decision by the owner.
      its protocols are installed (Tcg2Dxe depends on them, image measurement
      needs Tcg2Dxe, the boot manager needs Tcg2 or a live transport), and
      revocation always succeeds.
-   - Known gap: a TA instance that already died cannot be told to refuse;
-     an OS running tee-supplicant with the TA binary could load a fresh one
-     with reset PCRs. FtpmStatus and OEMF record it as `ta=dead`.
+   - Known gap: revocation needs a live session. If the fTPM never opened
+     one, or the TA instance already died, the TA cannot be told to refuse
+     and nothing holds it; an OS running tee-supplicant with the TA binary
+     could load a fresh instance with reset PCRs. Serial records which
+     case occurred, as do FtpmStatus and OEMF when published (`ta=dead`
+     for a dead TA).
    - Neither the gate nor the revocation may be bypassed, made optional or
      skipped on error paths.
 4. **Physical presence.** TPM operations that need physical presence (clear,
