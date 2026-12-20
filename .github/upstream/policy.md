@@ -41,10 +41,11 @@ decision by the owner.
      the TPM is not revoked.
    - Warnings depend on the phase. A fault before the boot manager's gate
      gets the red warning on every local console, with the reason when one
-     is available. Faults after the gate (image measurement,
-     ExitBootServices) are reported on serial and in OEMF only; the
-     firmware does not paint the console once ExitBootServices has started.
-     The EFI variable FtpmStatus is written only before ExitBootServices.
+     is available. A fault after the gate (image measurement) gets no red
+     warning: FTPMDxe prints one plain line to the console and records it
+     on serial, in FtpmStatus and in OEMF. Once ExitBootServices has
+     started, faults are reported on serial and in OEMF only; the firmware
+     writes neither the console nor FtpmStatus.
    - Only a missing or refused revocation stops the boot. That keeps the
      upstream fail-closed stop for builds without the revoke protocol (Sky1
      builds without the fTPM). On Sky1 fTPM builds it is neither missing nor
