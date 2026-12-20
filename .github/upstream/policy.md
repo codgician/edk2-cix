@@ -33,11 +33,13 @@ decision by the owner.
      nothing to revoke: Tcg2 does not start, and the gate warns and
      continues.
    - Revocation (`EDKII_TPM2_REVOKE_PROTOCOL`, produced by FTPMDxe) makes the
-     TA refuse every later command and session (`TA_FTPM_REVOKE`), makes the
-     firmware transport refuse every later command, and holds the session
-     through ExitBootServices so the OS cannot open the TA. Later images
-     load unmeasured (signature verification still applies), and the OS
-     sees no TPM. No secret sealed to any PCR can be released in that boot.
+     firmware transport refuse every later command, holds the session
+     through ExitBootServices so the OS cannot open the TA, and asks the TA
+     to refuse every later command and session (`TA_FTPM_REVOKE`). Only a
+     successful `TA_FTPM_REVOKE` shows the TA refuses; the protocol's
+     success does not. Later images load unmeasured (signature verification
+     still applies), and the OS sees no TPM. No secret sealed to any PCR
+     can be released in that boot.
    - A PE image that is malformed for measurement is not a TPM fault. If
      its measurement fails PE-format validation before the PCR extend, the
      image is denied, as upstream does: it is not loaded and the TPM is not
@@ -59,12 +61,15 @@ decision by the owner.
      its protocols are installed (Tcg2Dxe depends on them, image measurement
      needs Tcg2Dxe, the boot manager needs Tcg2 or a live transport), and
      revocation always succeeds.
-   - Known gap: revocation needs a live session. If the fTPM never opened
-     one, or the TA instance already died, the TA cannot be told to refuse
-     and nothing holds it; an OS running tee-supplicant with the TA binary
-     could load a fresh instance with reset PCRs. Serial records which
-     case occurred, as do FtpmStatus and OEMF when published (`ta=dead`
-     for a dead TA).
+   - Known gaps: revocation needs a live session and a working OP-TEE
+     client. If the fTPM never opened a session, or the TA instance already
+     died, nothing holds the TA; an OS running tee-supplicant with the TA
+     binary could load a fresh instance with reset PCRs. If the client
+     broke, the session is still held but the TA is not told to refuse.
+     Serial records which case occurred, as do FtpmStatus and OEMF when
+     published: a failed start in `open` and `opens`, `ta=dead` when the
+     revoke found the TA dead, and a broken client as the client's refusal
+     in `ta-revoke` (OEMF also shows `client-broken=1`).
    - Neither the gate nor the revocation may be bypassed, made optional or
      skipped on error paths.
 4. **Physical presence.** TPM operations that need physical presence (clear,
