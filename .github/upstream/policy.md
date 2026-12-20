@@ -54,3 +54,15 @@ decision by the owner.
    upstream tianocore, or our own reasoning.
 10. **Upstream picks.** tianocore fixes are taken with `git cherry-pick -x`,
     keeping the original subject, so later triage recognises them.
+11. **Based on the latest official release.** The firmware builds on the
+    latest published release of radxa-pkg/edk2-cix: its tag is merged into
+    this wrapper, and our edk2-platforms and edk2-non-osi pins contain the
+    release's pins. Our edk2 is a tianocore fork: it contains the tianocore
+    release the official edk2 pin is based on, and every vendor commit of
+    that pin (reachable from it but from no `edk2-stable*` tag) is listed in
+    `.github/upstream/edk2-vendor-ledger.json` as `taken`, `equivalent` or
+    `declined`, with a reason. The ledger is the only allowed way to diverge
+    from vendor edk2 commits. Every flash-header entry of our
+    `cix_flash_all.bin` except bootloader3 matches the official image, build
+    stamps aside; the bootloader3 and secure-storage layout follows
+    invariant 8. `scripts/check-official-base.py` enforces this in CI.

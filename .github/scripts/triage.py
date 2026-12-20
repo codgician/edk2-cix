@@ -28,7 +28,7 @@ from upstream_watch import md  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPT = os.path.join(HERE, "..", "upstream", "triage-prompt.md")
 CLASSES = ("already-in-tree", "security", "functional", "conflicts", "irrelevant")
-INVARIANTS = range(1, 11)
+INVARIANTS = range(1, 12)
 
 
 def load_ranges(evidence):

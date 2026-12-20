@@ -12,7 +12,7 @@ collide with our hardening. You only read and classify; you change nothing.
   `src/edk2-non-osi` are our firmware trees (shallow checkouts of the pinned
   revisions). Only the Radxa Orion O6 (`Platform/Radxa/Orion/O6`, CIX Sky1
   silicon under `Platform/CIX/Sky1` and `Silicon/CIX`) is built.
-- `.github/upstream/policy.md`: the hardening invariants, numbered 1–10.
+- `.github/upstream/policy.md`: the hardening invariants, numbered 1–11.
 - `.github/upstream/fv-sources.json`: every module in our firmware volumes and
   the source directories (module and linked libraries) compiled into it.
 - Per range, a directory under `.ai-state/triage/`:

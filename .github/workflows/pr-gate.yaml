@@ -30,6 +30,11 @@ jobs:
       with:
         extra_nix_config: |
           experimental-features = nix-command flakes
+    - name: "Check the official base"
+      env:
+        GITHUB_TOKEN: "${{ github.token }}"
+      run: |
+        python3 scripts/check-official-base.py
     - name: "Resolve revisions"
       run: |
         mkdir -p "$RUNNER_TEMP/gate"
