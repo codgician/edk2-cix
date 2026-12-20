@@ -16,9 +16,34 @@ decision by the owner.
 2. **Measured boot stays on.** `Tcg2Dxe` performs measured boot through the
    `FTPMDxe` transport to the OP-TEE firmware TPM. Do not disable, stub or
    reorder these drivers, and do not change their DEPEX without a reason.
-3. **TPM boot gate.** `PlatformBootManagerLib` refuses to boot when the TPM is
-   not usable. It must not be bypassed, made optional by default or skipped on
-   error paths.
+3. **TPM boot gate.** `PlatformBootManagerLib` checks the TPM before any boot
+   option runs, and an fTPM fault does not stop the boot.
+   - A configured fTPM that fails to start (OP-TEE client or session open)
+     is not used; the boot manager warns on every local console and the
+     boot continues unmeasured.
+   - Where PCR protection cannot be proven, the TPM is revoked for the rest
+     of the boot (`Tpm2RevokeLib`, `FTPM_INIT_PROTOCOL.Revoke`): the
+     start-up self-test probe fails, or a PCR cap after a failed measurement
+     or setup step is unproven in Tcg2Dxe, image measurement
+     (DxeTpm2MeasureBootLib), FTPMDxe or the boot manager. Revocation makes
+     the TA refuse every later command and session (`TA_FTPM_REVOKE`), makes
+     the firmware transport refuse every later command, and holds the
+     session through ExitBootServices so the OS cannot open the TA. Tcg2Dxe
+     reports PCRs as capped only when the cap was proven, and after its own
+     revocation keeps the TPM present but submits nothing more; the boot
+     manager warns on every local console and the boot continues.
+   - A halt remains only where `Tpm2RevokeForBoot` itself is refused. That
+     keeps the upstream fail-closed stop for builds bound to the NULL
+     instance (Sky1 builds without the fTPM). On Sky1 fTPM builds it cannot
+     be refused: FTPMDxe revokes internally, the other callers run only
+     while the fTPM protocol is installed (Tcg2Dxe depends on it, image
+     measurement needs Tcg2Dxe, the boot manager needs Tcg2 or a live
+     transport), and `Revoke` always succeeds.
+   - Known gap: a TA instance that already died cannot be told to refuse;
+     an OS running tee-supplicant with the TA binary could load a fresh one
+     with reset PCRs. FtpmStatus and OEMF record it as `ta=dead`.
+   - Neither the gate nor the revocation may be bypassed, made optional or
+     skipped on error paths.
 4. **Physical presence.** TPM operations that need physical presence (clear,
    hierarchy changes) require confirmation with F12 in the firmware. The vendor
    `Tcg2Config` page stays. No path may confirm PP requests without a key press.
