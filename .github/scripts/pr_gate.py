@@ -72,13 +72,13 @@ def main():
     if args.fv_manifest_head:
         committed = json.load(open(FV_SOURCES))
         head = json.load(open(args.fv_manifest_head))
-        if committed["graph_sha256"] != head["graph_sha256"]:
+        if committed != head:
             delta = []
             for key in ("modules", "dirs"):
                 delta += [f"+`{x}`" for x in sorted(set(head[key]) - set(committed[key]))]
                 delta += [f"-`{x}`" for x in sorted(set(committed[key]) - set(head[key]))]
-            out += [("**`.github/upstream/fv-sources.json` is stale**: the head build's module graph has a different "
-                     f"digest ({', '.join(delta) or 'only FV placement or module-library edges changed'}). Refresh "
+            out += [("**`.github/upstream/fv-sources.json` is stale**: it differs from the head build's module graph "
+                     f"({', '.join(delta) or 'only FV placement, module-library edges or ordering changed'}). Refresh "
                      "it with `scripts/fv_sources.py graph <head-build> --manifest .github/upstream/fv-sources.json` "
                      "(the `fv-graph` artifact holds the full graph); the module graph check fails until then."), ""]
 

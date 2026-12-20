@@ -13,7 +13,7 @@
       "if": "pcr0_changed",
       "title": "PCR0 prediction",
       "checks": [
-        "`cat /sys/class/tpm/tpm0/pcr-sha256/0` equals the head build's predicted value (case-insensitive): `{pcr0_sha256}`.",
+        "Healthy boot: `cat /sys/class/tpm/tpm0/pcr-sha256/0` equals the head build's predicted value (case-insensitive): `{pcr0_sha256}`.",
         "Update anything that seals to PCR0 (disk unlock policies) before rebooting into the new image."
       ]
     },
@@ -38,14 +38,15 @@
   "rules": [
     {
       "id": "measured-boot",
-      "match": ["Tcg2Dxe", "Tcg2ConfigDxe", "FTPMDxe", "FirmwareMeasureDxe", "TPMVariableDxe", "DxeCore", "BdsDxe", "SecurityStubDxe", "HashLib*", "Tpm2*"],
+      "match": ["Tcg2Dxe", "Tcg2ConfigDxe", "FTPMDxe", "FirmwareMeasureDxe", "DxeCore", "BdsDxe", "SecurityStubDxe", "HashLib*", "Tpm2*"],
       "title": "Measured boot, TPM revocation and physical presence",
       "checks": [
-        "`cat /sys/class/tpm/tpm0/pcr-sha256/0` equals the predicted PCR0 of the head build.",
-        "Event log replays: `nix shell nixpkgs#tpm2-tools -c sudo tpm2_eventlog /sys/kernel/security/tpm0/binary_bios_measurements | tail -n 30` lists PCR0 with the FVMAIN measurement before the separator, and its computed PCR0 matches the value above.",
-        "`dmesg | grep -i tpm` shows the firmware TPM probed without errors and `ls /dev/tpm0 /dev/tpmrm0` exist.",
-        "TPM revocation: only a healthy boot has the predicted PCR0 and a replayable event log (checks above). If you can provoke an fTPM fault safely, the board still boots to the OS, every local console shows the red TPM warning with a \"revoked for this boot\" reason, and the OS has no TPM (`ls /dev/tpm0` fails, nothing sealed unseals).",
-        "Physical presence: in firmware setup, TCG2 configuration, request a TPM clear, reboot; the prompt appears and only F12 confirms. Press Esc to reject and check the TPM was not cleared (`cat /sys/class/tpm/tpm0/pcr-sha256/7` unchanged, sealed secrets still unseal)."
+        "Healthy boot (no TPM warning, serial shows no revoke): `cat /sys/class/tpm/tpm0/pcr-sha256/0` equals the predicted PCR0 of the head build.",
+        "Healthy boot: the event log replays: `nix shell nixpkgs#tpm2-tools -c sudo tpm2_eventlog /sys/kernel/security/tpm0/binary_bios_measurements | tail -n 30` lists PCR0 with the FVMAIN measurement before the separator, and its computed PCR0 matches the value above.",
+        "Healthy boot: `dmesg | grep -i tpm` shows the firmware TPM probed without errors and `/dev/tpm0` is usable: `nix shell nixpkgs#tpm2-tools -c sudo tpm2_getrandom -T device:/dev/tpm0 --hex 8` succeeds.",
+        "Healthy boot: physical presence: in firmware setup, TCG2 configuration, request a TPM clear, reboot; the prompt appears and only F12 confirms. Press Esc to reject and check the TPM was not cleared (`cat /sys/class/tpm/tpm0/pcr-sha256/7` unchanged, sealed secrets still unseal).",
+        "Early failure, only if you can provoke one safely (failed start or probe, or a fault before the boot manager's gate): every local console shows the red `WARNING: the firmware TPM failed` message, with the reason (for example \"revoked for this boot\") when one is available; after the pause the boot continues to the OS, which has no TPM (`ls /dev/tpm0` fails, nothing sealed unseals). The healthy-boot checks do not apply.",
+        "Late failure, only if you can provoke one safely (an image measurement after the gate or at ExitBootServices): no console warning is expected; serial shows the revoke and its reason, `sudo strings /sys/firmware/acpi/tables/OEMF` records it, the handoff continues to the OS, and the OS has no TPM (`ls /dev/tpm0` fails, nothing sealed unseals; the ACPI device may still be listed). The healthy-boot checks do not apply."
       ]
     },
     {

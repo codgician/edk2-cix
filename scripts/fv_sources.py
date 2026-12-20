@@ -8,6 +8,7 @@
 fv/FVMAIN.inf and fv/FVMAIN_COMPACT.inf, the link map of every module (which
 names the libraries linked into it) and fv/build-dirs.txt (the build directory
 of every module, which locates FFS files without a map such as ACPI tables).
+A build without fv/build-dirs.txt is incomplete and refused.
 Paths are relative to the package roots (edk2, edk2-platforms, edk2-non-osi),
 the form upstream changes use. Prebuilt binaries have no source directory.
 
@@ -19,7 +20,8 @@ contents or the linked libraries:
 
     fv_sources.py graph <head-build> --manifest .github/upstream/fv-sources.json
 
-`check` exits 1 when a graph no longer matches the manifest's digest.
+`check` exits 1 when the manifest differs from the one the graph yields: its
+directories, module names or digest.
 """
 import argparse
 import hashlib
@@ -48,11 +50,12 @@ def build_dirs(root):
     """Map a module or library base name to its source directory."""
     dirs = {}
     path = os.path.join(root, "fv", "build-dirs.txt")
-    if os.path.exists(path):
-        for line in open(path):
-            source, _, base = line.strip().rpartition("/")
-            if source:
-                dirs.setdefault(base, set()).add(source)
+    if not os.path.exists(path):
+        sys.exit(f"{path} is missing: {root} is not a complete build. Build it with scripts/firmware.nix.")
+    for line in open(path):
+        source, _, base = line.strip().rpartition("/")
+        if source:
+            dirs.setdefault(base, set()).add(source)
     return dirs
 
 
@@ -116,12 +119,13 @@ def main():
         if args.manifest:
             write(args.manifest, manifest(full))
         return
-    expected = load(args.manifest)["graph_sha256"]
-    actual = digest(load(args.graph))
+    expected = load(args.manifest)
+    actual = manifest(load(args.graph))
     if actual != expected:
-        sys.exit(f"{args.manifest} is stale: the module graph's sha256 is {actual}, the manifest records "
-                 f"{expected}. Refresh it from the same build and commit the result:\n    {REFRESH}")
-    print(f"{args.manifest} matches the module graph ({actual})")
+        stale = ", ".join(key for key in sorted(actual.keys() | expected.keys()) if actual.get(key) != expected.get(key))
+        sys.exit(f"{args.manifest} is stale ({stale} differ from the module graph's). Refresh it from the same "
+                 f"build and commit the result:\n    {REFRESH}")
+    print(f"{args.manifest} matches the module graph ({actual['graph_sha256']})")
 
 
 if __name__ == "__main__":
