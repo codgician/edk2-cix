@@ -239,7 +239,6 @@
   "SecurityPkg/Library/HashInstanceLibSha1",
   "SecurityPkg/Library/HashInstanceLibSha256",
   "SecurityPkg/Library/HashInstanceLibSha384",
-  "SecurityPkg/Library/HashInstanceLibSha512",
   "SecurityPkg/Library/HashLibBaseCryptoRouter",
   "SecurityPkg/Library/PeiDxeTpmPlatformHierarchyLib",
   "SecurityPkg/Library/PlatformPKProtectionLibVarPolicy",
@@ -301,7 +300,7 @@
   "Silicon/CIX/Sky1/Library/SpiLib",
   "Silicon/Intel/IntelSiliconPkg/Library/DxeAslUpdateLib"
  ],
- "graph_sha256": "c6e73d170a7bc4a39d91596eafeabe4bb60b85d4ac99554eff894a8d4b35757c",
+ "graph_sha256": "1799cdd6e85f27c9b925b0f2c1ac46d265c3720664cf02a24a02e89b976b3bda",
  "modules": [
   "AcpiPlatformDxe",
   "AcpiSocDxe",
