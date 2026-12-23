@@ -4,7 +4,7 @@
 #   nix build --impure -f scripts/firmware.nix \
 #     --argstr edk2 <rev> --argstr platforms <rev> [--argstr nonOsi <rev>] \
 #     [--argstr wrapper <rev>] [--argstr nur github:codgician/nur-packages/<rev>] \
-#     firmware        # or: tests
+#     firmware        # or: tests (the host tests of the same pins)
 #
 # Revisions are fetched from the repositories checked out under ./src (and this
 # repository for `wrapper`), so they must be committed there; branches of local
@@ -16,9 +16,9 @@
 #
 # `firmware` additionally installs every module image (modules/), link map
 # (maps/), the FV reports, inf files and Guid.xref, and the source directory of
-# every built module and library (fv/build-dirs.txt) for fv_sources.py.
+# every built module and library (fv/build-dirs.txt, read by upstream_watch.py).
 {
-  nur ? "github:codgician/nur-packages",
+  nur ? "github:codgician/nur-packages/51f1aeb4f682f77bb270ef057fc8c2a10814115c",
   root ? toString ./..,
   wrapper ? null,
   edk2 ? null,
