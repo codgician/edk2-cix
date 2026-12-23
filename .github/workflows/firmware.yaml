@@ -71,6 +71,12 @@ jobs:
         python3 scripts/check-official-base.py --image-only \
           --image "$RUNNER_TEMP/head/share/edk2/radxa/orion-o6/cix_flash_all.bin" \
           --official-image "$RUNNER_TEMP/official/usr/share/edk2/radxa/orion-o6/cix_flash_all.bin"
+    - name: "Boot the fTPM stack on QEMU"
+      run: |
+        # The build step created refs for both pins; the test fetches them from src/.
+        nix build --impure -L -f tests/qemu check -o "$RUNNER_TEMP/qemu" \
+          --argstr edk2 "$(git rev-parse HEAD:src/edk2)" \
+          --argstr platforms "$(git rev-parse HEAD:src/edk2-platforms)"
     - name: "Compare with the base"
       if: "github.event_name == 'pull_request'"
       run: |
