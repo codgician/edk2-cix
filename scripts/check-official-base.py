@@ -44,7 +44,10 @@ def git(repo, *args, check=True):
 def contains(repo, ours, theirs, url):
     if git(repo, "cat-file", "-e", f"{theirs}^{{commit}}", check=False).returncode:
         git(repo, "fetch", "--quiet", "--no-tags", url, theirs)
-    return git(repo, "merge-base", "--is-ancestor", theirs, ours, check=False).returncode == 0
+    result = git(repo, "merge-base", "--is-ancestor", theirs, ours, check=False)
+    if result.returncode > 1:
+        sys.exit(f"{repo}: {result.stderr.strip()} (submodules checked out?)")
+    return result.returncode == 0
 
 
 def check_history(rev, tag):
