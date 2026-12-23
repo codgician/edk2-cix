@@ -21,9 +21,8 @@
   sha1 ? true,
   sha512 ? false,
   withTa ? true,
-  # RELEASE never starts the -kernel image (QemuKernelLoaderFsDxe installs no
-  # file system; cause not found), so the test boots DEBUG.
-  target ? "DEBUG",
+  # The board runs RELEASE; DEBUG adds ASSERTs and driver messages.
+  target ? "RELEASE",
 }:
 let
   # nixpkgs and ms-tpm-20-ref as the TA pins them.
@@ -111,6 +110,9 @@ let
       echo '!include tests/Ftpm.dsc.inc' >> edk2/ArmVirtPkg/ArmVirtQemuKernel.dsc
       echo '!include tests/Ftpm.fdf.inc' >> edk2/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
       sed -i '\|^  MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf$|d' edk2/ArmVirtPkg/ArmVirtQemuKernel.dsc
+      # stable202502 tests the uninitialised Blob->Data, which is 0 in RELEASE.
+      sed -i '/Blob = AllocatePool (sizeof/{n;s/Blob->Data == NULL/Blob == NULL/}' \
+        edk2/OvmfPkg/QemuKernelLoaderFsDxe/QemuKernelLoaderFsDxe.c
       export PYTHON_COMMAND=python3 GCC5_AARCH64_PREFIX= WORKSPACE=$PWD EDK_TOOLS_PATH=$PWD/edk2/BaseTools \
         PACKAGES_PATH=$PWD/edk2:$PWD/edk2-platforms:$PWD
       set -- && . edk2/edksetup.sh
