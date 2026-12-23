@@ -89,7 +89,7 @@ jobs:
     - name: "Collect firmware"
       run: |
         mkdir -p firmware "$RUNNER_TEMP/build-dirs"
-        cp "$RUNNER_TEMP"$RUNNER_TEMP/head/share/edk2/radxa/orion-o6/* firmware/
+        cp "$RUNNER_TEMP"/head/share/edk2/radxa/orion-o6/* firmware/
         cp "$RUNNER_TEMP/head/fv/build-dirs.txt" "$RUNNER_TEMP/build-dirs/"
         rm firmware/SHA256SUMS
         (cd firmware && sha256sum -- * > SHA256SUMS)
