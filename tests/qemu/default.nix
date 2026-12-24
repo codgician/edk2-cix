@@ -7,18 +7,17 @@
 #
 # Options: --argstr edk2/platforms <full rev> (reachable in src/edk2,
 # src/edk2-platforms, or --argstr edk2Repo/platformsRepo <path>), --argstr ta
-# github:codgician/optee-ftpm-sky1/<rev>, --arg sha1 false (SHA-1 bank not
-# allocated), --arg sha512 true (link HashInstanceLibSha512), --arg withTa false
-# (TA missing: Linux must find no TPM). Add --option
-# access-tokens '' if GitHub answers 401.
+# github:codgician/optee-ftpm-sky1/<rev>, --arg sha1 true (SHA-1 bank on), --arg
+# sha512 true (link HashInstanceLibSha512), --arg withTa false (TA missing: Linux
+# must find no TPM). Add --option access-tokens '' if GitHub answers 401.
 {
   root ? toString ../..,
   edk2Repo ? "${root}/src/edk2",
   platformsRepo ? "${root}/src/edk2-platforms",
   edk2 ? "93bdc8ae845b31ba978194afe236281c79b78a24",
-  platforms ? "827e7ec9373374f42f4eccfe2734bc3c4190b237",
-  ta ? "github:codgician/optee-ftpm-sky1/3b1fa70fdce0ad26ab58a84e17449f5855fc22e4",
-  sha1 ? true,
+  platforms ? "3a5afaf5db219dee06d73c39ab1801e7807efe1a",
+  ta ? "github:codgician/optee-ftpm-sky1/3e4f4eac5678b39974ca128bcbed71d288e35c2b",
+  sha1 ? false,
   sha512 ? false,
   withTa ? true,
   # The board runs RELEASE; DEBUG adds ASSERTs and driver messages.
@@ -26,7 +25,7 @@
 }:
 let
   # nixpkgs and ms-tpm-20-ref as the TA pins them.
-  pins = builtins.getFlake "github:codgician/optee-ftpm-sky1/3b1fa70fdce0ad26ab58a84e17449f5855fc22e4";
+  pins = builtins.getFlake "github:codgician/optee-ftpm-sky1/3e4f4eac5678b39974ca128bcbed71d288e35c2b";
   pkgs = pins.inputs.nixpkgs.legacyPackages.aarch64-linux;
   inherit (pkgs) lib;
   fetch =
@@ -62,15 +61,6 @@ let
     ];
   }).overrideAttrs { preInstall = "touch out/core/tee-raw.bin"; }; # 3.17 has no raw image
 
-  # SHA-1 inactive: the TA manufactures its PCR allocation without SHA-1, as
-  # after a TPM2_PCR_Allocate that dropped it.
-  noSha1 = pkgs.runCommand "ms-tpm-20-ref-no-sha1" { } ''
-    cp -r ${pins.inputs.ms-tpm-20-ref} $out && chmod -R u+w $out
-    substituteInPlace $out/TPMCmd/tpm/src/subsystem/PCR.c --replace-fail \
-      'pcrSelect[i] = 0xFF;' \
-      'pcrSelect[i] = CryptHashGetAlgByIndex(gp.pcrAllocated.count) == TPM_ALG_SHA1 ? 0 : 0xFF;'
-  '';
-
   # The TA from `ta`, built by its flake against the board's CIX 3.17 devkit but
   # signed with the test key. REE FS storage, kept alive like the NOR build.
   taBin =
@@ -81,7 +71,8 @@ let
           ${lib.getExe pkgs.openssl} rsa -pubout -in ${optee.src}/keys/default_ta.pem -out $out
         '';
       }
-      // lib.optionalAttrs (!sha1) { msTpm20Ref = noSha1; }
+      # The unpatched reference turns on every bank it implements.
+      // lib.optionalAttrs sha1 { msTpm20Ref = pins.inputs.ms-tpm-20-ref; }
     )).overrideAttrs
       (old: {
         makeFlags = old.makeFlags ++ [ "CFG_FTPM_TA_KEEP_ALIVE=y" ];
