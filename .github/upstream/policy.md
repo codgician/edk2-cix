@@ -19,9 +19,12 @@ rules below. Weakening one is the owner's decision, made explicitly.
 1. **PCR0 measures the firmware.** `FirmwareMeasureDxe` extends PCR0 with every
    extracted firmware volume. A healthy boot reproduces the PCR0 the build
    predicts (`share/edk2/radxa/orion-o6/pcr0`).
-2. **Ask the TPM.** Its hash banks come from the TPM at run time; nothing in
-   the build has to match the TA. Every PCR_Extend carries exactly the active
-   banks, and an active bank that firmware cannot hash is a fault.
+2. **One hash set.** The TA and the firmware both have exactly SHA-256 and
+   SHA-384, and a new TPM turns both banks on. The set is written once per side
+   (`sub.mk` in optee-ftpm-sky1, `HashInstanceLib` in `Sky1Common.dsc.inc`);
+   the QEMU test fails if they differ. At run time the firmware still asks the
+   TPM: every PCR_Extend carries exactly the active banks, and an active bank
+   that firmware cannot hash is a fault.
 3. **A fault never stops the boot and never releases a secret.** On any TPM or
    measurement fault the TPM is revoked for the boot, and the boot continues
    as if there were none.

@@ -27,13 +27,8 @@
   }
   SecurityPkg/Tcg/Tcg2Dxe/Tcg2Dxe.inf {
     <LibraryClasses>
+      # default.nix adds the board's HashInstanceLib lines after this one.
       HashLib|SecurityPkg/Library/HashLibBaseCryptoRouter/HashLibBaseCryptoRouterDxe.inf
-      NULL|SecurityPkg/Library/HashInstanceLibSha1/HashInstanceLibSha1.inf
-      NULL|SecurityPkg/Library/HashInstanceLibSha256/HashInstanceLibSha256.inf
-      NULL|SecurityPkg/Library/HashInstanceLibSha384/HashInstanceLibSha384.inf
-!ifdef HASH_SHA512
-      NULL|SecurityPkg/Library/HashInstanceLibSha512/HashInstanceLibSha512.inf
-!endif
   }
   # Replaces ArmVirt's entry: measures boot images into PCR 4.
   MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf {

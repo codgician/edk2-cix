@@ -5,6 +5,7 @@ mount -t proc proc /proc && mount -t sysfs sysfs /sys && mount -t devtmpfs dev /
 mount -t securityfs securityfs /sys/kernel/security
 fail() { dmesg | grep -i -E "tpm|tee|efi:"; echo "FTPM-QEMU: FAIL $*"; poweroff -f; }
 fv=$(sed -n 's/.*ftpm\.fv=\([0-9a-f]*\).*/\1/p' /proc/cmdline)
+hashes=$(sed -n 's/.*ftpm\.hashes=\([0-9a-z,]*\).*/\1/p' /proc/cmdline)
 
 modprobe -d $MODROOT optee && modprobe -d $MODROOT tpm_ftpm_tee || fail "modprobe"
 tee-supplicant -d --fs-parent-path /data/tee
@@ -23,7 +24,7 @@ tpm2_eventlog /tmp/log.bin > /tmp/log.yaml || fail "tpm2_eventlog"
 norm() { awk '/^ *[a-z0-9]+:$/ {b=$1; sub(":","",b)} /^ *[0-9]+ *: 0x/ && $1 < 8 {print b, $1, tolower($3)}'; }
 sed -n '/^pcrs:/,$p' /tmp/log.yaml | norm | sort > /tmp/replay
 banks=$(tpm2_getcap pcrs | awk '/^ *- [a-z0-9]+: \[ *0/ {sub(":","",$2); print $2}' | paste -sd, -)
-[ -n "$banks" ] || fail "no active PCR bank"
+[ -n "$banks" ] && [ "$banks" = "$hashes" ] || fail "TPM banks '$banks', firmware hashes '$hashes'"
 tpm2_pcrread "$(echo $banks | sed 's/,/:0,1,2,3,4,5,6,7+/g; s/$/:0,1,2,3,4,5,6,7/')" | norm | sort > /tmp/tpm
 echo "active banks: $banks"; cat /tmp/tpm
 [ $(wc -l < /tmp/tpm) -eq $((8 * $(echo $banks | tr , ' ' | wc -w))) ] || fail "PCR read"

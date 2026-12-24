@@ -1,31 +1,29 @@
 # Boots our FTPMDxe, Tcg2Dxe and FirmwareMeasureDxe (in ArmVirtQemuKernel) on
-# QEMU virt with TF-A, OP-TEE 3.17 and our fTPM TA; Linux then checks that
-# PCRs 0-7 of every active bank equal the replayed TCG2 event log and that
-# PCR0 holds the firmware volume. Pass/fail comes from the serial output.
+# QEMU virt with TF-A, OP-TEE 3.17 and our fTPM TA; Linux then checks that the
+# TPM's banks are the hashes the board's DSC links, that PCRs 0-7 of every bank
+# equal the replayed TCG2 event log and that PCR0 holds the firmware volume.
+# Pass/fail comes from the serial output.
 #
 #   nix build --impure -L -f tests/qemu check
 #
 # Options: --argstr edk2/platforms <full rev> (reachable in src/edk2,
 # src/edk2-platforms, or --argstr edk2Repo/platformsRepo <path>), --argstr ta
-# github:codgician/optee-ftpm-sky1/<rev>, --arg sha1 true (SHA-1 bank on), --arg
-# sha512 true (link HashInstanceLibSha512), --arg withTa false (TA missing: Linux
+# github:codgician/optee-ftpm-sky1/<rev>, --arg withTa false (TA missing: Linux
 # must find no TPM). Add --option access-tokens '' if GitHub answers 401.
 {
   root ? toString ../..,
   edk2Repo ? "${root}/src/edk2",
   platformsRepo ? "${root}/src/edk2-platforms",
   edk2 ? "93bdc8ae845b31ba978194afe236281c79b78a24",
-  platforms ? "3a5afaf5db219dee06d73c39ab1801e7807efe1a",
-  ta ? "github:codgician/optee-ftpm-sky1/3e4f4eac5678b39974ca128bcbed71d288e35c2b",
-  sha1 ? false,
-  sha512 ? false,
+  platforms ? "921fb7b73333c097339cf79f98a5cb960f6a9d52",
+  ta ? "github:codgician/optee-ftpm-sky1/0da93ed34288820f3750a9d9bddbc4ecef1ed1ac",
   withTa ? true,
   # The board runs RELEASE; DEBUG adds ASSERTs and driver messages.
   target ? "RELEASE",
 }:
 let
   # nixpkgs and ms-tpm-20-ref as the TA pins them.
-  pins = builtins.getFlake "github:codgician/optee-ftpm-sky1/3e4f4eac5678b39974ca128bcbed71d288e35c2b";
+  pins = builtins.getFlake "github:codgician/optee-ftpm-sky1/0da93ed34288820f3750a9d9bddbc4ecef1ed1ac";
   pkgs = pins.inputs.nixpkgs.legacyPackages.aarch64-linux;
   inherit (pkgs) lib;
   fetch =
@@ -64,16 +62,12 @@ let
   # The TA from `ta`, built by its flake against the board's CIX 3.17 devkit but
   # signed with the test key. REE FS storage, kept alive like the NOR build.
   taBin =
-    ((builtins.getFlake ta).packages.aarch64-linux.ta-livetest.override (
-      {
-        oemPrivateKey = "${optee.src}/keys/default_ta.pem";
-        oemPublicKey = pkgs.runCommand "default_ta.pub" { } ''
-          ${lib.getExe pkgs.openssl} rsa -pubout -in ${optee.src}/keys/default_ta.pem -out $out
-        '';
-      }
-      # The unpatched reference turns on every bank it implements.
-      // lib.optionalAttrs sha1 { msTpm20Ref = pins.inputs.ms-tpm-20-ref; }
-    )).overrideAttrs
+    ((builtins.getFlake ta).packages.aarch64-linux.ta-livetest.override {
+      oemPrivateKey = "${optee.src}/keys/default_ta.pem";
+      oemPublicKey = pkgs.runCommand "default_ta.pub" { } ''
+        ${lib.getExe pkgs.openssl} rsa -pubout -in ${optee.src}/keys/default_ta.pem -out $out
+      '';
+    }).overrideAttrs
       (old: {
         makeFlags = old.makeFlags ++ [ "CFG_FTPM_TA_KEEP_ALIVE=y" ];
         checkPhase = builtins.replaceStrings [ "--expect-flags 0x4" ] [ "--expect-flags 0x14" ] old.checkPhase;
@@ -98,6 +92,8 @@ let
       cp -r ${edk2Src} edk2 && cp -r ${platformsSrc} edk2-platforms && mkdir tests
       cp ${./Ftpm.dsc.inc} tests/Ftpm.dsc.inc && cp ${./Ftpm.fdf.inc} tests/Ftpm.fdf.inc && cp ${taBin}/${uuid}.ta tests/fTPM.bin
       chmod -R u+w . && rm -r edk2/BaseTools && ln -s ${baseTools} edk2/BaseTools
+      grep HashInstanceLib edk2-platforms/Platform/CIX/Sky1/Sky1Common.dsc.inc | grep NULL > hashes
+      sed -i '/HashLibBaseCryptoRouterDxe/r hashes' tests/Ftpm.dsc.inc
       echo '!include tests/Ftpm.dsc.inc' >> edk2/ArmVirtPkg/ArmVirtQemuKernel.dsc
       echo '!include tests/Ftpm.fdf.inc' >> edk2/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
       sed -i '\|^  MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf$|d' edk2/ArmVirtPkg/ArmVirtQemuKernel.dsc
@@ -108,10 +104,11 @@ let
         PACKAGES_PATH=$PWD/edk2:$PWD/edk2-platforms:$PWD
       set -- && . edk2/edksetup.sh
       build -a AARCH64 -t GCC5 -b ${target} -n $NIX_BUILD_CORES -p ArmVirtPkg/ArmVirtQemuKernel.dsc \
-        ${lib.optionalString sha512 "-D HASH_SHA512"} ${lib.optionalString (!withTa) "-D NO_TA"}
+        ${lib.optionalString (!withTa) "-D NO_TA"}
     '';
     installPhase = ''
       mkdir $out && cp Build/ArmVirtQemuKernel-AARCH64/${target}_GCC5/FV/{QEMU_EFI.fd,FVMAIN.Fv} $out/
+      sed 's/.*HashInstanceLib\(.*\)\.inf/\L\1/' hashes | paste -sd, > $out/hashes
     '';
   };
 
@@ -175,7 +172,7 @@ in
     fv=$(sha256sum < ${uefi}/FVMAIN.Fv | cut -d' ' -f1)
     timeout 1200 qemu-system-aarch64 ${qemuArgs} -bios flash.bin -dtb virt.dtb \
       -kernel ${kernel}/Image -initrd ${initrd}/initrd \
-      -append "console=ttyAMA0 nokaslr ftpm.fv=$fv ftpm.ta=${lib.boolToString withTa}" \
+      -append "console=ttyAMA0 nokaslr ftpm.fv=$fv ftpm.hashes=$(cat ${uefi}/hashes) ftpm.ta=${lib.boolToString withTa}" \
       -serial stdio -serial file:secure.log < /dev/null | tee serial.log || true
     mkdir $out && cp serial.log secure.log $out/
     grep -q '^FTPM-QEMU: PASS' serial.log || { echo "== secure world"; tail -n 40 secure.log; exit 1; }
