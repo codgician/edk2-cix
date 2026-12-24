@@ -1,0 +1,50 @@
+{
+  "always": [
+    "An SPI programmer, or Radxa's official image with `FlashUpdate.efi`, is ready to restore the board.",
+    "A cold boot (power removed) and a warm reboot reach the OS, and the keyboard works in setup and at the disk prompt.",
+    "PCR0 is the predicted value: `cat /sys/class/tpm/tpm0/pcr-sha256/0` equals `{pcr0_sha256}`.",
+    "`cat /sys/firmware/efi/efivars/FtpmStatus-*` shows `failure=\"\"` and `last-error=0x0/0x0`.",
+    "The event log replays: `nix shell nixpkgs#tpm2-tools -c sudo tpm2_eventlog /sys/kernel/security/tpm0/binary_bios_measurements` computes the PCRs the TPM reports.",
+    "Anything sealed to PCR0 was re-sealed or has a fallback."
+  ],
+  "rules": [
+    {
+      "match": ["Tcg2Dxe", "Tcg2ConfigDxe", "TPMVariableDxe", "FTPMDxe", "BdsDxe"],
+      "checks": [
+        "Request a TPM clear in setup and reboot: the prompt appears on the display and on serial, and ESC rejects it."
+      ]
+    },
+    {
+      "match": ["Xhci*", "Usb*", "TypecPhyDxe", "PdDxe", "NonDiscoverablePciDeviceDxe"],
+      "checks": [
+        "`lsusb -t` lists the same devices as before, after a cold boot and after a reboot.",
+        "The board boots from a USB stick."
+      ]
+    },
+    {
+      "match": ["Pci*", "ArmPciCpuIo2Dxe", "NvmExpressDxe", "Ata*", "SataController", "*AcpiTables", "Acpi*", "DynamicTable*", "ConfigurationManagerDxe", "Dt*Dxe", "DeviceTree"],
+      "checks": [
+        "`lspci -tv` and `ls /sys/firmware/acpi/tables` match the previous image, and `dmesg` shows no new ACPI, AER or SMMU errors."
+      ]
+    },
+    {
+      "match": ["SpiDxe", "NorFlash*", "Variable*", "CixFirmwareUpdateDxe", "Capsule*", "Esrt*", "*Setup*", "SetupBrowser", "HiiDatabase"],
+      "checks": [
+        "Setup saves a change across a reboot, boot entries are unchanged (`efibootmgr`), and no new setup variable is visible in `/sys/firmware/efi/efivars`."
+      ]
+    },
+    {
+      "match": ["Reset*", "RealTimeClock*", "Clock*", "Power*", "Arm*", "GenericWatchdogDxe", "*ConfigUpdateDxe", "SocDxe"],
+      "checks": [
+        "Connect the SPI programmer first: a fault here stops the board before the boot menu.",
+        "`reboot` and `poweroff` work, and the clock survives a power cycle."
+      ]
+    },
+    {
+      "match": ["Dpu*", "Lcd*", "GraphicsConsoleDxe", "Con*Dxe", "TerminalDxe", "SerialDxe"],
+      "checks": [
+        "The logo and setup appear on the monitor and on serial."
+      ]
+    }
+  ]
+}
