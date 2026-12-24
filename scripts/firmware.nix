@@ -41,14 +41,34 @@ let
       // extra
     );
   base = flake.packages.${system}.edk2-cix-codgician;
+  wrapperSrc = local "." wrapper { };
+  trees =
+    lib.optionalAttrs (edk2 != null) { edk2 = local "src/edk2" edk2 { submodules = true; }; }
+    // lib.optionalAttrs (platforms != null) {
+      edk2Platforms = local "src/edk2-platforms" platforms { };
+    }
+    // lib.optionalAttrs (nonOsi != null) { edk2NonOsi = local "src/edk2-non-osi" nonOsi { }; };
   firmware = base.overrideAttrs (
     old:
-    # The package locates its build glue under "${src.name}/src".
-    lib.optionalAttrs (wrapper != null) { src = local "." wrapper { } // { name = "source"; }; }
-    // lib.optionalAttrs (edk2 != null) { edk2 = local "src/edk2" edk2 { submodules = true; }; }
-    // lib.optionalAttrs (platforms != null) { edk2Platforms = local "src/edk2-platforms" platforms { }; }
-    // lib.optionalAttrs (nonOsi != null) { edk2NonOsi = local "src/edk2-non-osi" nonOsi { }; }
+    lib.optionalAttrs (wrapper != null) {
+      # The package locates its build glue under "${src.name}/src".
+      src = wrapperSrc // {
+        name = "source";
+      };
+      # "edk2-cix (1.3.3) main; ...": the part before "-" is the firmware version.
+      version = "${lib.head (builtins.match "[^(]*\\(([^)]*)\\).*" (lib.readFile "${wrapperSrc}/debian/changelog"))}-${lib.substring 0 7 wrapper}";
+    }
+    // trees
     // {
+      # As the NUR updater dates the build. SMBIOS carries the date, so with any
+      # other rule the same pins would give a different PCR0 there.
+      env = old.env // {
+        SOURCE_DATE_EPOCH = toString (
+          lib.foldl' lib.max (lib.toInt old.env.SOURCE_DATE_EPOCH) (
+            map (tree: tree.lastModified) (lib.attrValues trees)
+          )
+        );
+      };
       postInstall = (old.postInstall or "") + ''
         mkdir -p $out/modules $out/maps $out/fv
         cp Build/O6/RELEASE_GCC5/AARCH64/*.efi $out/modules/
