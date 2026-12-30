@@ -14,7 +14,7 @@
   root ? toString ../..,
   edk2Repo ? "${root}/src/edk2",
   platformsRepo ? "${root}/src/edk2-platforms",
-  edk2 ? "9f0c850dedd9df64d6f1258d644a02c96bf5041d",
+  edk2 ? "a4cd9e6f5bd9e116044d1e404c792c4db4bc56a5",
   platforms ? "0a26e8d3b99db979a52e867ff25d4205be2716ea",
   ta ? "github:codgician/optee-ftpm-sky1/0da93ed34288820f3750a9d9bddbc4ecef1ed1ac",
   withTa ? true,
